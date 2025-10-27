@@ -515,23 +515,55 @@ class SuperFastTranscriber:
         return results
     
     def save_outputs_turbo(self, video_name, whisper_result):
-        """Turbo output saving - only essential files"""
+        """Turbo output saving with improved SRT formatting"""
         base_output = self.output_path / video_name
         
         # Save only TXT and SRT for maximum speed
-        # Plain text (fastest)
+        # Plain text with improved formatting
         txt_file = f"{base_output}.txt"
-        with open(txt_file, "w", encoding="utf-8") as f:
-            f.write(whisper_result["text"].strip())
         
-        # SRT subtitles (optimized single-pass write)
+        # Create clean text by removing duplicates from segments
+        clean_segments = []
+        seen_texts = set()
+        
+        for segment in whisper_result["segments"]:
+            text = segment['text'].strip()
+            if text and text not in seen_texts:
+                seen_texts.add(text)
+                clean_segments.append(text)
+        
+        # Join segments with proper spacing
+        clean_text = " ".join(clean_segments)
+        
+        with open(txt_file, "w", encoding="utf-8") as f:
+            f.write(clean_text)
+        
+        # SRT subtitles (optimized with duplicate removal)
         srt_file = f"{base_output}.srt"
         srt_content = []
-        for i, segment in enumerate(whisper_result["segments"], 1):
+        seen_texts = set()
+        segment_number = 1
+        
+        for segment in whisper_result["segments"]:
+            text = segment['text'].strip()
+            
+            # Skip empty or duplicate segments
+            if not text or text in seen_texts:
+                continue
+                
+            seen_texts.add(text)
             start_time = self.format_time_srt_turbo(segment["start"])
             end_time = self.format_time_srt_turbo(segment["end"])
-            srt_content.append(f"{i}\n{start_time} --> {end_time}\n{segment['text'].strip()}\n")
+            
+            # Proper SRT formatting with line breaks
+            srt_content.append(str(segment_number))
+            srt_content.append(f"{start_time} --> {end_time}")
+            srt_content.append(text)
+            srt_content.append("")  # Empty line between segments
+            segment_number += 1
         
+        with open(srt_file, "w", encoding="utf-8") as f:
+            f.write("\n".join(srt_content))
         with open(srt_file, "w", encoding="utf-8") as f:
             f.write("\n".join(srt_content))
     
