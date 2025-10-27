@@ -107,7 +107,9 @@ Videos/
 transcriptions/
 *.wav
 *.mp4
-*.txt
 *.srt
-*.json
 *.log
+
+# Allow specific files
+!requirements.txt
+!README.md
